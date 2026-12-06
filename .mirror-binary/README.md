@@ -1,7 +1,14 @@
-# Mirrored oversized file: `package-lock.json`
+# Binary and oversized files
 
-This directory holds one upstream file that is too large to be written through a
-single API call in this environment, stored as gzip + base64 parts.
+Files that are binary or larger than the mirror request limit are stored here as base64 parts.
+Run restore-binaries.sh on a clone to rebuild them at their original paths.
+
+## `package-lock.json`
+
+`package-lock.json` is not binary, but at 217,478 bytes it is far past the request
+limit for a single file write, so it is kept here as gzip-compressed base64 parts.
+Unlike the `docs/*.png` parts in this directory, these parts are **gzipped** before
+being base64-encoded.
 
 | | |
 | --- | --- |
@@ -10,22 +17,7 @@ single API call in this environment, stored as gzip + base64 parts.
 | Upstream blob (git) | `2fdb17ff8a2cd5b869c488aaeb4dfef3d5cf3c40` |
 | SHA-1 of contents | `20efb444ad13fc360bebbc81c6a1bcfaf5294251` |
 
-## Why it is here
-
-`package-lock.json` is 217,478 bytes of JSON. Writing it in one request was not
-possible here — the inline tool-call payload for a single file content write is
-far smaller than the ~290 KB of base64 that would be needed, and larger payloads
-were truncated. It is therefore stored gzip-compressed and base64-encoded in
-parts of 3,782 base64 characters (the last part is 3,786), which reconstruct to
-the exact upstream bytes.
-
-This is a recorded deviation from the mirror layout, where text files live at
-their upstream path and binary files live at `.mirror-binary/<path>.b64`. Every
-other file in this repository is at its upstream path.
-
-## Reconstruct
-
-From this directory:
+Reconstruct, from this directory:
 
 ```sh
 cat package-lock.json.b64.gz.part* | base64 -d | gunzip -c > package-lock.json
@@ -40,12 +32,13 @@ git hash-object package-lock.json      # 2fdb17ff8a2cd5b869c488aaeb4dfef3d5cf3c4
 ```
 
 Moving the reconstructed file to `package-lock.json` at the repository root
-reproduces the upstream `main` tree exactly.
+reproduces the upstream `main` tree. Every other file in this repository is at
+its upstream path.
 
-## Parts
+### Parts
 
-Concatenate in lexical order (`part00` … `part15`); the sizes and git blob IDs
-below are what the files in this commit contain.
+Concatenate in lexical order (`part00` … `part15`), 3,782 base64 characters each
+(the last is 3,786), 60,516 characters — 45,386 bytes of gzip stream in total.
 
 | Part | Bytes | Git blob |
 | --- | --- | --- |
@@ -65,5 +58,3 @@ below are what the files in this commit contain.
 | `package-lock.json.b64.gz.part13` | 3,782 | `d95271155b5977f03ca61918791886e107e41769` |
 | `package-lock.json.b64.gz.part14` | 3,782 | `2de73c9a05f1da52cb7d5b7bde1f2a79a032ddc9` |
 | `package-lock.json.b64.gz.part15` | 3,786 | `65c709ca1fd89b4bbba4121332b40c73d1267de1` |
-
-The concatenation is 60,516 base64 characters, 45,386 bytes of gzip stream.
